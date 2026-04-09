@@ -1,0 +1,99 @@
+trigger:
+
+  branches:
+
+    include:
+
+      - dev
+ 
+pr:
+
+  branches:
+
+    include:
+
+      - '*'
+ 
+pool:
+
+  vmImage: 'ubuntu-latest'
+ 
+variables:
+
+  appNameDev: 'members-portal-dev'
+ 
+stages:
+ 
+# =========================
+
+# 🧪 BUILD STAGE
+
+# =========================
+
+- stage: Build
+
+  jobs:
+
+    - job: Build_UI
+
+      steps:
+
+        - task: NodeTool@0
+
+          inputs:
+
+            versionSpec: '18.x'
+ 
+        - script: npm install
+
+          displayName: 'Install dependencies'
+ 
+        - script: npm run build -- --configuration production
+
+          displayName: 'Build Angular'
+ 
+        - publish: dist
+
+          artifact: ui-drop
+ 
+# =========================
+
+# 🚀 DEPLOY STAGE (DEV ONLY)
+
+# =========================
+
+- stage: Deploy_Dev
+
+  dependsOn: Build
+
+  condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/dev'))
+ 
+  jobs:
+
+    - deployment: Deploy_UI_Dev
+
+      environment: dev
+
+      strategy:
+
+        runOnce:
+
+          deploy:
+
+            steps:
+
+              - download: current
+
+                artifact: ui-drop
+ 
+              - task: AzureWebApp@1
+
+                displayName: 'Deploy UI (Dev)'
+
+                inputs:
+
+                  azureSubscription: 'azure-service-conn'
+
+                  appName: $(appNameDev)
+
+                  package: '$(Pipeline.Workspace)/ui-drop'
